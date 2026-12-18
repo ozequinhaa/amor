@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Para o meu amor</title>
+  <style>
+    :root {
+      --bg-dark: #160c14;
+      --bg-mid: #2b1224;
+      --accent: #ff5c8a;
+      --accent-soft: #ff99b8;
+      --gold: #ffd6a5;
+      --text: #fff7fa;
+      --glass: rgba(255, 255, 255, 0.08);
+      --glass-border: rgba(255, 255, 255, 0.16);
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: radial-gradient(circle at top, #3d1832 0%, var(--bg-mid) 45%, var(--bg-dark) 100%);
+      color: var(--text);
+    }
+
+    /* Canvas de corações e partículas flutuantes ao fundo */
+    #particlesCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Container das telas (inicial, slideshow e final) */
+    .screen {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      z-index: 2;
+      opacity: 0;
+      visibility: hidden;
+      transform: scale(0.98);
+      transition: opacity 0.9s ease, transform 0.9s ease, visibility 0.9s ease;
+    }
+
+    .screen.active {
+      opacity: 1;
+      visibility: visible;
+      transform: scale(1);
+    }
+
+    /* ---------- TELA INICIAL ---------- */
+    .intro-card {
+      max-width: 520px;
+      width: 100%;
+      padding: 44px 28px;
+      border-radius: 28px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+    }
+
+    .intro-heart {
+      font-size: 46px;
+      display: inline-block;
+      margin-bottom: 18px;
+      filter: drop-shadow(0 0 18px rgba(255, 92, 138, 0.7));
+      animation: heartbeat 1.8s ease-in-out infinite;
+    }
+
+    .intro-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.9rem, 5vw, 2.7rem);
+      font-weight: 500;
+      line-height: 1.25;
+      margin-bottom: 30px;
+      letter-spacing: 0.3px;
+      text-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
+    }
+
+    .btn-love {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px 32px;
+      border: none;
+      border-radius: 999px;
+      background: linear-gradient(135deg, #ff4d7d 0%, #ff7aa2 55%, #ffb3c6 100%);
+      color: #fff;
+      font-size: clamp(1rem, 3.8vw, 1.15rem);
+      font-weight: 700;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 12px 32px rgba(255, 77, 125, 0.48);
+      transition: transform 0.25s ease, box-shadow 0.25s ease, filter 0.25s ease;
+    }
+
+    .btn-love:hover {
+      transform: translateY(-3px) scale(1.03);
+      box-shadow: 0 16px 40px rgba(255, 77, 125, 0.65);
+      filter: brightness(1.05);
+    }
+
+    .btn-love:active {
+      transform: scale(0.97);
+    }
+
+    /* ---------- TELA DO SLIDESHOW ---------- */
+    .slideshow-wrapper {
+      width: 100%;
+      max-width: 920px;
+      height: 100%;
+      max-height: 92vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+
+    .music-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 18px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(10px);
+      font-size: 0.88rem;
+      color: var(--accent-soft);
+    }
+
+    .eq-bars {
+      display: inline-flex;
+      align-items: flex-end;
+      gap: 2px;
+      height: 14px;
+    }
+
+    .eq-bars span {
+      width: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+      animation: eq 1s ease-in-out infinite;
+    }
+
+    .eq-bars span:nth-child(2) { animation-delay: 0.2s; }
+    .eq-bars span:nth-child(3) { animation-delay: 0.4s; }
+    .music-badge.paused .eq-bars span {
+      animation-play-state: paused;
+      height: 4px !important;
+    }
+
+    /* Moldura das fotos */
+    .photo-stage {
+      position: relative;
+      width: 100%;
+      max-width: 540px;
+      flex: 1;
+      min-height: 0;
+      border-radius: 26px;
+      overflow: hidden;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--glass-border);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+    }
+
+    .slide {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      transition: opacity 1.1s ease;
+      overflow: hidden;
+    }
+
+    .slide.active {
+      opacity: 1;
+      z-index: 2;
+    }
+
+    .slide img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center 22%;
+      transform: scale(1.0);
+    }
+
+    /* Efeito Ken Burns (zoom suave enquanto a foto está ativa) */
+    .slide.active img {
+      animation: kenBurns 7.5s ease-out forwards;
+    }
+
+    /* Gradiente sutil na base da foto para destacar a legenda */
+    .slide::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(16, 6, 14, 0.88) 0%, rgba(16, 6, 14, 0.25) 38%, transparent 65%);
+      pointer-events: none;
+    }
+
+    .caption-box {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      padding: 28px 22px 24px;
+      z-index: 3;
+      text-align: center;
+      pointer-events: none;
+    }
+
+    .caption-text {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.08rem, 3.6vw, 1.42rem);
+      line-height: 1.4;
+      color: #fff;
+      text-shadow: 0 2px 14px rgba(0, 0, 0, 0.8);
+      opacity: 0;
+      transform: translateY(18px);
+      transition: opacity 0.8s ease 0.35s, transform 0.8s ease 0.35s;
+    }
+
+    .caption-text.visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    /* Barra de progresso do álbum */
+    .progress-wrap {
+      width: 100%;
+      max-width: 540px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.82rem;
+      color: rgba(255, 255, 255, 0.72);
+    }
+
+    .progress-bar {
+      flex: 1;
+      height: 4px;
+      background: rgba(255, 255, 255, 0.16);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent), var(--gold));
+      border-radius: 999px;
+      transition: width 0.4s ease;
+    }
+
+    /* Controles discretos */
+    .controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .ctrl-btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--glass-border);
+      background: var(--glass);
+      color: var(--text);
+      font-size: 0.9rem;
+      cursor: pointer;
+      backdrop-filter: blur(10px);
+      transition: background 0.2s ease, transform 0.2s ease;
+    }
+
+    .ctrl-btn:hover {
+      background: rgba(255, 255, 255, 0.18);
+      transform: translateY(-2px);
+    }
+
+    .ctrl-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ---------- TELA FINAL ---------- */
+    .final-card {
+      max-width: 560px;
+      width: 100%;
+      padding: 44px 28px;
+      border-radius: 28px;
+      background: var(--glass);
+      border: 1px solid var(--glass-border);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.5);
+    }
+
+    .final-title {
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(1.8rem, 5vw, 2.5rem);
+      margin-bottom: 18px;
+      color: var(--accent-soft);
+    }
+
+    .final-message {
+      font-size: clamp(1rem, 3.6vw, 1.15rem);
+      line-height: 1.7;
+      color: rgba(255, 247, 250, 0.92);
+      margin-bottom: 30px;
+    }
+
+    /* Chuva / explosão de corações ao clicar */
+    .burst-item {
+      position: fixed;
+      pointer-events: none;
+      z-index: 99;
+      font-size: 22px;
+      will-change: transform, opacity;
+      animation: burstFly var(--duration, 1.6s) ease-out forwards;
+    }
+
+    /* Animações */
+    @keyframes heartbeat {
+      0%, 100% { transform: scale(1); }
+      15% { transform: scale(1.16); }
+      30% { transform: scale(1); }
+      45% { transform: scale(1.12); }
+    }
+
+    @keyframes kenBurns {
+      0% { transform: scale(1.0) translate(0, 0); }
+      100% { transform: scale(1.1) translate(-1%, -1.5%); }
+    }
+
+    @keyframes eq {
+      0%, 100% { height: 4px; }
+      50% { height: 14px; }
+    }
+
+    @keyframes burstFly {
+      0% {
+        opacity: 1;
+        transform: translate(0, 0) scale(0.6) rotate(0deg);
+      }
+      100% {
+        opacity: 0;
+        transform: translate(var(--dx), var(--dy)) scale(1.25) rotate(var(--rot));
+      }
+    }
+
+    @media (max-width: 520px) {
+      .screen {
+        padding: 16px;
+      }
+      .intro-card, .final-card {
+        padding: 36px 22px;
+      }
+      .photo-stage {
+        border-radius: 20px;
+      }
+      .ctrl-btn {
+        padding: 9px 14px;
+        font-size: 0.85rem;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Fundo animado com corações e brilhos -->
+  <canvas id="particlesCanvas"></canvas>
+
+  <!--
+    ============================================================
+    MÚSICA DE FUNDO ("Photograph" - Ed Sheeran)
+    Como este arquivo está na mesma pasta da música (Downloads\amor),
+    o navegador procura automaticamente por:
+    1) "Ed Sheeran - Photograph (Official Music Video).mp3"
+    2) "photograph.mp3" (caso você tenha renomeado)
+    ============================================================
+  -->
+  <audio id="bgMusic" preload="auto" loop>
+    <source src="Ed Sheeran - Photograph (Official Music Video).mp3" type="audio/mpeg" />
+    <source src="photograph.mp3" type="audio/mpeg" />
+  </audio>
+
+  <!-- ==================== 1. TELA INICIAL ==================== -->
+  <section id="introScreen" class="screen active">
+    <div class="intro-card">
+      <div class="intro-heart">❤️</div>
+      <!-- Você pode alterar a frase inicial aqui, se quiser -->
+      <h1 class="intro-title">Eu te amo, clique aqui:</h1>
+      <button id="startBtn" class="btn-love" type="button">
+        Eu Também te amo meu bebêee
+      </button>
+    </div>
+  </section>
+
+  <!-- ==================== 2. TELA DO SLIDESHOW ==================== -->
+  <section id="slideshowScreen" class="screen">
+    <div class="slideshow-wrapper">
+      <div id="musicBadge" class="music-badge">
+        <div class="eq-bars" aria-hidden="true">
+          <span></span><span></span><span></span>
+        </div>
+        <span>Photograph – Ed Sheeran</span>
+      </div>
+
+      <div id="photoStage" class="photo-stage">
+        <!-- Os slides são criados automaticamente pelo JavaScript abaixo -->
+        <div class="caption-box">
+          <p id="captionText" class="caption-text"></p>
+        </div>
+      </div>
+
+      <div class="progress-wrap">
+        <span id="slideCounter">1 / 9</span>
+        <div class="progress-bar">
+          <div id="progressFill" class="progress-fill"></div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button id="prevBtn" class="ctrl-btn" type="button" aria-label="Foto anterior">← Anterior</button>
+        <button id="toggleSlideBtn" class="ctrl-btn" type="button">⏸ Pausar</button>
+        <button id="toggleMusicBtn" class="ctrl-btn" type="button">🔊 Música</button>
+        <button id="nextBtn" class="ctrl-btn" type="button" aria-label="Próxima foto">Próxima →</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== 3. TELA FINAL ==================== -->
+  <section id="finalScreen" class="screen">
+    <div class="final-card">
+      <div class="intro-heart">💖</div>
+      <!-- Personalize aqui o título e a mensagem final da sua declaração -->
+      <h2 class="final-title">Você é o meu lugar favorito</h2>
+      <p class="final-message">
+        Cada foto aqui guarda só um pedacinho de tudo o que eu sinto por você.
+        Obrigado por cada risada, cada abraço, cada momento leve e por deixar a minha vida muito mais bonita.
+        Eu te amo hoje, amanhã e em todas as próximas memórias que ainda vamos viver juntos.
+      </p>
+      <button id="restartBtn" class="btn-love" type="button">Voltar ao início</button>
+    </div>
+  </section>
+
+  <script>
+    /*
+      ============================================================
+      SUAS FOTOS E LEGENDAS (todas em .jpg na mesma pasta)
+      Para adicionar, remover ou trocar uma foto, basta editar
+      "src" (nome do arquivo) e "caption" (legenda romântica).
+      ============================================================
+    */
+    const PHOTOS = [
+      {
+        src: "47ab3ff1-f279-4d36-8b8d-65c7308dc572.jpg",
+        caption: "No meio das luzes e da festa, o meu brilho favorito sempre foi você."
+      },
+      {
+        src: "20250927_103409.jpg",
+        caption: "Nos dias calmos, do seu lado tudo fica em paz."
+      },
+      {
+        src: "20251011_211854.jpg",
+        caption: "No seu abraço eu encontro o meu melhor lugar no mundo."
+      },
+      {
+        src: "20251025_214300.jpg",
+        caption: "Com você, até as nossas caretas viram as minhas memórias favoritas."
+      },
+      {
+        src: "20251207_223454.jpg",
+        caption: "Nenhuma flor chega perto da beleza desse seu sorriso."
+      },
+      {
+        src: "db4b81a6-a90e-4cbc-827c-60c3383015bc.jpg",
+        caption: "O meu coração escolheu o seu e eu nunca fui tão feliz."
+      },
+      {
+        src: "IMG_0203.JPG",
+        caption: "Obrigado por rir comigo e ser a minha melhor companhia."
+      },
+      {
+        src: "IMG_0205.JPG",
+        caption: "Parceiros na vida, nos sonhos e em cada bobeira."
+      },
+      {
+        src: "IMG_0428.jpg",
+        caption: "E se eu pudesse guardar uma fotografia pra sempre, seria cada momento com você."
+      }
+    ];
+
+    /* Tempo (em milissegundos) que cada foto fica na tela antes de passar para a próxima */
+    const SLIDE_DURATION = 6000;
+
+    // Referências dos elementos
+    const introScreen = document.getElementById("introScreen");
+    const slideshowScreen = document.getElementById("slideshowScreen");
+    const finalScreen = document.getElementById("finalScreen");
+
+    const startBtn = document.getElementById("startBtn");
+    const restartBtn = document.getElementById("restartBtn");
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const toggleSlideBtn = document.getElementById("toggleSlideBtn");
+    const toggleMusicBtn = document.getElementById("toggleMusicBtn");
+
+    const bgMusic = document.getElementById("bgMusic");
+    const musicBadge = document.getElementById("musicBadge");
+    const photoStage = document.getElementById("photoStage");
+    const captionText = document.getElementById("captionText");
+    const slideCounter = document.getElementById("slideCounter");
+    const progressFill = document.getElementById("progressFill");
+
+    let currentIndex = 0;
+    let slideTimer = null;
+    let isSlidePaused = false;
+    let isMusicMuted = false;
+    let slideElements = [];
+
+    // Cria os slides dinamicamente no DOM
+    function buildSlides() {
+      slideElements.forEach((el) => el.remove());
+      slideElements = [];
+
+      PHOTOS.forEach((photo, index) => {
+        const slide = document.createElement("div");
+        slide.className = "slide";
+
+        const img = document.createElement("img");
+        img.src = photo.src;
+        img.alt = photo.caption;
+        img.loading = index === 0 ? "eager" : "lazy";
+
+        slide.appendChild(img);
+        photoStage.insertBefore(slide, photoStage.querySelector(".caption-box"));
+        slideElements.push(slide);
+      });
+    }
+
+    function showScreen(target) {
+      [introScreen, slideshowScreen, finalScreen].forEach((s) => s.classList.remove("active"));
+      target.classList.add("active");
+    }
+
+    function updateSlide(index) {
+      captionText.classList.remove("visible");
+
+      slideElements.forEach((slide, i) => {
+        if (i === index) {
+          slide.classList.remove("active");
+          void slide.offsetWidth;
+          slide.classList.add("active");
+        } else {
+          slide.classList.remove("active");
+        }
+      });
+
+      const total = PHOTOS.length;
+      slideCounter.textContent = `${index + 1} / ${total}`;
+      progressFill.style.width = `${((index + 1) / total) * 100}%`;
+
+      setTimeout(() => {
+        captionText.textContent = PHOTOS[index].caption;
+        captionText.classList.add("visible");
+      }, 250);
+    }
+
+    function startAutoPlay() {
+      stopAutoPlay();
+      if (isSlidePaused) return;
+      slideTimer = setInterval(() => {
+        goNext();
+      }, SLIDE_DURATION);
+    }
+
+    function stopAutoPlay() {
+      if (slideTimer) {
+        clearInterval(slideTimer);
+        slideTimer = null;
+      }
+    }
+
+    function goNext() {
+      if (currentIndex < PHOTOS.length - 1) {
+        currentIndex++;
+        updateSlide(currentIndex);
+        startAutoPlay();
+      } else {
+        stopAutoPlay();
+        showScreen(finalScreen);
+        triggerHeartBurst(window.innerWidth / 2, window.innerHeight / 2, 42);
+      }
+    }
+
+    function goPrev() {
+      if (currentIndex > 0) {
+        currentIndex--;
+        updateSlide(currentIndex);
+        startAutoPlay();
+      }
+    }
+
+    // Efeito de explosão / chuva de corações e brilhos
+    function triggerHeartBurst(x, y, count = 36) {
+      const symbols = ["❤️", "💖", "💗", "✨", "💕", "🤍"];
+      for (let i = 0; i < count; i++) {
+        const el = document.createElement("span");
+        el.className = "burst-item";
+        el.textContent = symbols[Math.floor(Math.random() * symbols.length)];
+
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.4;
+        const distance = 90 + Math.random() * 240;
+        const dx = `${Math.cos(angle) * distance}px`;
+        const dy = `${Math.sin(angle) * distance - 70}px`;
+        const rot = `${(Math.random() - 0.5) * 180}deg`;
+        const duration = `${1.1 + Math.random() * 1.1}s`;
+
+        el.style.left = `${x}px`;
+        el.style.top = `${y}px`;
+        el.style.fontSize = `${16 + Math.random() * 18}px`;
+        el.style.setProperty("--dx", dx);
+        el.style.setProperty("--dy", dy);
+        el.style.setProperty("--rot", rot);
+        el.style.setProperty("--duration", duration);
+
+        document.body.appendChild(el);
+        el.addEventListener("animationend", () => el.remove());
+      }
+    }
+
+    // Inicia música e slideshow ao clicar no botão principal
+    startBtn.addEventListener("click", (e) => {
+      const rect = startBtn.getBoundingClientRect();
+      const cx = e.clientX || rect.left + rect.width / 2;
+      const cy = e.clientY || rect.top + rect.height / 2;
+
+      triggerHeartBurst(cx, cy, 45);
+
+      bgMusic.currentTime = 0;
+      bgMusic.volume = 0.85;
+      bgMusic.play().then(() => {
+        isMusicMuted = false;
+        updateMusicUI();
+      }).catch(() => {
+        isMusicMuted = true;
+        updateMusicUI();
+      });
+
+      currentIndex = 0;
+      isSlidePaused = false;
+      toggleSlideBtn.textContent = "⏸ Pausar";
+
+      setTimeout(() => {
+        showScreen(slideshowScreen);
+        updateSlide(currentIndex);
+        startAutoPlay();
+      }, 380);
+    });
+
+    // Controles do slideshow
+    nextBtn.addEventListener("click", goNext);
+    prevBtn.addEventListener("click", goPrev);
+
+    toggleSlideBtn.addEventListener("click", () => {
+      isSlidePaused = !isSlidePaused;
+      if (isSlidePaused) {
+        stopAutoPlay();
+        toggleSlideBtn.textContent = "▶ Continuar";
+      } else {
+        toggleSlideBtn.textContent = "⏸ Pausar";
+        startAutoPlay();
+      }
+    });
+
+    function updateMusicUI() {
+      if (isMusicMuted || bgMusic.paused) {
+        toggleMusicBtn.textContent = "🔇 Tocar";
+        musicBadge.classList.add("paused");
+      } else {
+        toggleMusicBtn.textContent = "🔊 Música";
+        musicBadge.classList.remove("paused");
+      }
+    }
+
+    toggleMusicBtn.addEventListener("click", () => {
+      if (bgMusic.paused) {
+        bgMusic.play().then(() => {
+          isMusicMuted = false;
+          updateMusicUI();
+        }).catch(() => {});
+      } else {
+        bgMusic.pause();
+        isMusicMuted = true;
+        updateMusicUI();
+      }
+    });
+
+    // Voltar ao início
+    restartBtn.addEventListener("click", () => {
+      stopAutoPlay();
+      bgMusic.pause();
+      bgMusic.currentTime = 0;
+      isMusicMuted = true;
+      updateMusicUI();
+      currentIndex = 0;
+      isSlidePaused = false;
+      toggleSlideBtn.textContent = "⏸ Pausar";
+      showScreen(introScreen);
+    });
+
+    // ==================== PARTÍCULAS DE FUNDO (CANVAS) ====================
+    const canvas = document.getElementById("particlesCanvas");
+    const ctx = canvas.getContext("2d");
+    let particles = [];
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    function createParticle() {
+      const isHeart = Math.random() < 0.45;
+      return {
+        x: Math.random() * canvas.width,
+        y: canvas.height + 20 + Math.random() * 80,
+        size: isHeart ? 6 + Math.random() * 9 : 1.5 + Math.random() * 2.5,
+        speedY: 0.35 + Math.random() * 0.75,
+        speedX: (Math.random() - 0.5) * 0.4,
+        alpha: 0.18 + Math.random() * 0.45,
+        isHeart,
+        wobble: Math.random() * Math.PI * 2
+      };
+    }
+
+    function drawHeart(x, y, size, alpha) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(size / 14, size / 14);
+      ctx.beginPath();
+      ctx.moveTo(0, 4);
+      ctx.bezierCurveTo(0, -2, -10, -2, -10, 5);
+      ctx.bezierCurveTo(-10, 12, 0, 17, 0, 21);
+      ctx.bezierCurveTo(0, 17, 10, 12, 10, 5);
+      ctx.bezierCurveTo(10, -2, 0, -2, 0, 4);
+      ctx.fillStyle = `rgba(255, 110, 150, ${alpha})`;
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function initParticles() {
+      resizeCanvas();
+      particles = [];
+      const amount = Math.min(48, Math.floor(window.innerWidth / 22));
+      for (let i = 0; i < amount; i++) {
+        const p = createParticle();
+        p.y = Math.random() * canvas.height;
+        particles.push(p);
+      }
+    }
+
+    function animateParticles() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        p.y -= p.speedY;
+        p.wobble += 0.02;
+        p.x += p.speedX + Math.sin(p.wobble) * 0.25;
+
+        if (p.isHeart) {
+          drawHeart(p.x, p.y, p.size, p.alpha);
+        } else {
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+          ctx.fillStyle = `rgba(255, 224, 236, ${p.alpha})`;
+          ctx.fill();
+        }
+
+        if (p.y < -30) {
+          particles[i] = createParticle();
+        }
+      }
+
+      requestAnimationFrame(animateParticles);
+    }
+
+    window.addEventListener("resize", resizeCanvas);
+
+    // Inicialização
+    buildSlides();
+    initParticles();
+    animateParticles();
+  </script>
+</body>
+</html>
